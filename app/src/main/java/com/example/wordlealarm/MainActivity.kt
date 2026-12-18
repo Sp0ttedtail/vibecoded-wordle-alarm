@@ -3,27 +3,37 @@ package com.example.wordlealarm
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Intent
+import android.graphics.Typeface
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Bundle
-import android.widget.Button
-import android.widget.EditText
+import android.text.InputType
+import android.view.View
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonToggleGroup
+import com.google.android.material.card.MaterialCardView
+import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
 import com.google.android.material.timepicker.MaterialTimePicker
 import com.google.android.material.timepicker.TimeFormat
 import java.util.Calendar
+import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var statusText: TextView
-    private lateinit var timeBtn: Button
+    private lateinit var soundValueText: TextView
+    private lateinit var timeValueText: TextView
     private var selectedHour = 7
     private var selectedMinute = 0
+    private var use24Hour = true
 
     private val audioFilePicker = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -55,45 +65,143 @@ class MainActivity : AppCompatActivity() {
             .putString("ringtone_uri", uri.toString())
             .putString("ringtone_label", label)
             .apply()
-        updateStatus()
+        updateUI()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         val prefs = getSharedPreferences("wordle_alarm_prefs", MODE_PRIVATE)
+        selectedHour = prefs.getInt("alarm_hour", 7)
+        selectedMinute = prefs.getInt("alarm_minute", 0)
+        use24Hour = prefs.getBoolean("use_24h", true)
 
-        val layout = LinearLayout(this).apply {
+        val scrollView = ScrollView(this).apply {
+            fillViewport = true
+        }
+
+        val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(48, 80, 48, 48)
+            setPadding(dp(20), dp(36), dp(20), dp(28))
         }
 
-        val heading = TextView(this).apply {
+        // Header
+        val titleText = TextView(this).apply {
             text = "Wordle Alarm"
-            textSize = 26f
-            setPadding(0, 0, 0, 24)
+            textSize = 30f
+            setTypeface(typeface, Typeface.BOLD)
+        }
+        val subtitleText = TextView(this).apply {
+            text = "Locked until you solve today's Wordle"
+            textSize = 14f
+            alpha = 0.72f
+            setPadding(0, dp(4), 0, dp(20))
         }
 
-        timeBtn = Button(this).apply {
-            text = "Time: %02d:%02d (Tap to change)".format(selectedHour, selectedMinute)
+        // Status banner card
+        val statusCard = createCard().apply {
+            setContentPadding(dp(16), dp(14), dp(16), dp(14))
+        }
+        statusText = TextView(this).apply {
+            textSize = 14f
+            setTypeface(typeface, Typeface.BOLD)
+        }
+        statusCard.addView(statusText)
+
+        // Clock & 12h/24h card
+        val timeCard = createCard().apply {
+            setContentPadding(dp(18), dp(18), dp(18), dp(18))
+        }
+        val timeLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+
+        val timeHeaderRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
+        val timeLabel = TextView(this).apply {
+            text = "ALARM TIME"
+            textSize = 12f
+            alpha = 0.7f
+            setTypeface(typeface, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+
+        val toggleGroup = MaterialButtonToggleGroup(this).apply {
+            isSingleSelection = true
+            isSelectionRequired = true
+        }
+        val btn12h = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            id = View.generateViewId()
+            text = "12h"
+            insetTop = 0
+            insetBottom = 0
+        }
+        val btn24h = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            id = View.generateViewId()
+            text = "24h"
+            insetTop = 0
+            insetBottom = 0
+        }
+        toggleGroup.addView(btn12h)
+        toggleGroup.addView(btn24h)
+        toggleGroup.check(if (use24Hour) btn24h.id else btn12h.id)
+
+        toggleGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            use24Hour = (checkedId == btn24h.id)
+            prefs.edit().putBoolean("use_24h", use24Hour).apply()
+            updateUI()
+        }
+
+        timeHeaderRow.addView(timeLabel)
+        timeHeaderRow.addView(toggleGroup)
+
+        timeValueText = TextView(this).apply {
+            textSize = 44f
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, dp(12), 0, dp(12))
+        }
+
+        val changeTimeBtn = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonTonalStyle).apply {
+            text = "Choose Time"
             setOnClickListener {
                 val picker = MaterialTimePicker.Builder()
-                    .setTimeFormat(TimeFormat.CLOCK_24H)
+                    .setTimeFormat(if (use24Hour) TimeFormat.CLOCK_24H else TimeFormat.CLOCK_12H)
                     .setHour(selectedHour)
                     .setMinute(selectedMinute)
-                    .setTitleText("Select alarm time (24h)")
+                    .setTitleText("Select alarm time")
                     .build()
                 picker.addOnPositiveButtonClickListener {
                     selectedHour = picker.hour
                     selectedMinute = picker.minute
-                    timeBtn.text = "Time: %02d:%02d (Tap to change)".format(selectedHour, selectedMinute)
+                    updateUI()
                 }
                 picker.show(supportFragmentManager, "time_picker")
             }
         }
 
-        val pickSystemBtn = Button(this).apply {
-            text = "Pick Phone Ringtone / Alarm Sound"
+        timeLayout.addView(timeHeaderRow)
+        timeLayout.addView(timeValueText)
+        timeLayout.addView(changeTimeBtn)
+        timeCard.addView(timeLayout)
+
+        // Sound card
+        val soundCard = createCard().apply {
+            setContentPadding(dp(18), dp(18), dp(18), dp(18))
+        }
+        val soundLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val soundLabel = TextView(this).apply {
+            text = "SOUND"
+            textSize = 12f
+            alpha = 0.7f
+            setTypeface(typeface, Typeface.BOLD)
+        }
+        soundValueText = TextView(this).apply {
+            textSize = 16f
+            setPadding(0, dp(6), 0, dp(12))
+        }
+        val pickSystemBtn = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = "Phone Ringtone / Alarm Sound"
             setOnClickListener {
                 val currentUri = prefs.getString("ringtone_uri", null)?.let { Uri.parse(it) }
                 val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
@@ -108,26 +216,43 @@ class MainActivity : AppCompatActivity() {
                 systemRingtonePicker.launch(intent)
             }
         }
-
-        val pickFileBtn = Button(this).apply {
-            text = "Pick Audio File (.mp3 / .wav / .ogg)"
+        val pickFileBtn = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = "Custom Audio File (.mp3 / .wav / .ogg)"
             setOnClickListener { audioFilePicker.launch(arrayOf("audio/*")) }
         }
+        soundLayout.addView(soundLabel)
+        soundLayout.addView(soundValueText)
+        soundLayout.addView(pickSystemBtn)
+        soundLayout.addView(pickFileBtn)
+        soundCard.addView(soundLayout)
 
-        val pinInput = EditText(this).apply {
-            hint = "Backup PIN (default: 0000)"
+        // Backup PIN card
+        val pinCard = createCard().apply {
+            setContentPadding(dp(18), dp(18), dp(18), dp(18))
+        }
+        val pinLayout = TextInputLayout(this).apply {
+            hint = "Backup PIN (offline / fallback)"
+            boxBackgroundMode = TextInputLayout.BOX_BACKGROUND_OUTLINE
+        }
+        val pinInput = TextInputEditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
             setText(prefs.getString("backup_pin", "0000"))
         }
+        pinLayout.addView(pinInput)
+        pinCard.addView(pinLayout)
 
-        val setAlarmBtn = Button(this).apply {
-            text = "Set Alarm"
+        // Action buttons
+        val setAlarmBtn = MaterialButton(this).apply {
+            text = "Arm Alarm"
+            setPadding(0, dp(14), 0, dp(14))
             setOnClickListener {
                 val ctx = this@MainActivity
-                val pin = pinInput.text.toString().trim().ifEmpty { "0000" }
+                val pin = pinInput.text?.toString()?.trim().orEmpty().ifEmpty { "0000" }
                 prefs.edit()
                     .putString("backup_pin", pin)
                     .putInt("alarm_hour", selectedHour)
                     .putInt("alarm_minute", selectedMinute)
+                    .putBoolean("use_24h", use24Hour)
                     .apply()
 
                 val cal = Calendar.getInstance().apply {
@@ -156,20 +281,17 @@ class MainActivity : AppCompatActivity() {
                 )
 
                 Thread { WordleFetcher.fetchAndCacheToday(ctx.applicationContext) }.start()
-                updateStatus()
-                Toast.makeText(
-                    ctx,
-                    "Alarm set for %02d:%02d".format(selectedHour, selectedMinute),
-                    Toast.LENGTH_SHORT
-                ).show()
+                updateUI()
+                Toast.makeText(ctx, "Alarm armed for ${formatTime(selectedHour, selectedMinute)}", Toast.LENGTH_SHORT).show()
             }
         }
 
-        val testAlarmBtn = Button(this).apply {
+        val testAlarmBtn = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonTonalStyle).apply {
             text = "Test Alarm Now (Wordle Lock)"
+            setPadding(0, dp(14), 0, dp(14))
             setOnClickListener {
                 val ctx = this@MainActivity
-                val pin = pinInput.text.toString().trim().ifEmpty { "0000" }
+                val pin = pinInput.text?.toString()?.trim().orEmpty().ifEmpty { "0000" }
                 prefs.edit().putString("backup_pin", pin).apply()
                 Thread { WordleFetcher.fetchAndCacheToday(ctx.applicationContext) }.start()
                 val testIntent = Intent(ctx, AlarmService::class.java).apply {
@@ -179,34 +301,70 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        statusText = TextView(this).apply {
-            textSize = 15f
-            setPadding(0, 28, 0, 0)
+        root.addView(titleText)
+        root.addView(subtitleText)
+        root.addView(statusCard)
+        root.addView(spacer(14))
+        root.addView(timeCard)
+        root.addView(spacer(14))
+        root.addView(soundCard)
+        root.addView(spacer(14))
+        root.addView(pinCard)
+        root.addView(spacer(20))
+        root.addView(setAlarmBtn)
+        root.addView(spacer(10))
+        root.addView(testAlarmBtn)
+
+        scrollView.addView(root)
+        setContentView(scrollView)
+        updateUI()
+    }
+
+    private fun createCard(): MaterialCardView {
+        return MaterialCardView(this).apply {
+            radius = dp(20).toFloat()
+            cardElevation = 0f
+            strokeWidth = dp(1)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         }
-
-        layout.addView(heading)
-        layout.addView(timeBtn)
-        layout.addView(pickSystemBtn)
-        layout.addView(pickFileBtn)
-        layout.addView(pinInput)
-        layout.addView(setAlarmBtn)
-        layout.addView(testAlarmBtn)
-        layout.addView(statusText)
-        setContentView(layout)
-
-        selectedHour = prefs.getInt("alarm_hour", 7)
-        selectedMinute = prefs.getInt("alarm_minute", 0)
-        timeBtn.text = "Time: %02d:%02d (Tap to change)".format(selectedHour, selectedMinute)
-        updateStatus()
     }
 
-    private fun updateStatus() {
+    private fun spacer(heightDp: Int): View {
+        return View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(heightDp)
+            )
+        }
+    }
+
+    private fun formatTime(hour24: Int, minute: Int): String {
+        return if (use24Hour) {
+            "%02d:%02d".format(Locale.getDefault(), hour24, minute)
+        } else {
+            val period = if (hour24 >= 12) "PM" else "AM"
+            val hour12 = when {
+                hour24 == 0 -> 12
+                hour24 > 12 -> hour24 - 12
+                else -> hour24
+            }
+            "%d:%02d %s".format(Locale.getDefault(), hour12, minute, period)
+        }
+    }
+
+    private fun updateUI() {
         val prefs = getSharedPreferences("wordle_alarm_prefs", MODE_PRIVATE)
-        val label = prefs.getString("ringtone_label", "Default alarm sound")
-        val time = "%02d:%02d".format(
-            prefs.getInt("alarm_hour", selectedHour),
-            prefs.getInt("alarm_minute", selectedMinute)
-        )
-        statusText.text = "Armed: $time  |  Sound: $label"
+        val label = prefs.getString("ringtone_label", "Default alarm sound") ?: "Default alarm sound"
+        val armedHour = prefs.getInt("alarm_hour", selectedHour)
+        val armedMinute = prefs.getInt("alarm_minute", selectedMinute)
+
+        timeValueText.text = formatTime(selectedHour, selectedMinute)
+        soundValueText.text = label
+        statusText.text = "Armed for ${formatTime(armedHour, armedMinute)}  •  ${if (use24Hour) "24h" else "12h"}"
     }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }
