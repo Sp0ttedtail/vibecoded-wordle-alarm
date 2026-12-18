@@ -122,6 +122,7 @@ class MainActivity : AppCompatActivity() {
         val setAlarmBtn = Button(this).apply {
             text = "Set Alarm"
             setOnClickListener {
+                val ctx = this@MainActivity
                 val pin = pinInput.text.toString().trim().ifEmpty { "0000" }
                 prefs.edit()
                     .putString("backup_pin", pin)
@@ -139,13 +140,13 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
 
-                val alarmManager = getSystemService(AlarmManager::class.java)
+                val alarmManager = ctx.getSystemService(AlarmManager::class.java)
                 val pendingIntent = PendingIntent.getBroadcast(
-                    this, 0, Intent(this, AlarmReceiver::class.java),
+                    ctx, 0, Intent(ctx, AlarmReceiver::class.java),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
                 val showIntent = PendingIntent.getActivity(
-                    this, 1, Intent(this, MainActivity::class.java),
+                    ctx, 1, Intent(ctx, MainActivity::class.java),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
 
@@ -154,22 +155,27 @@ class MainActivity : AppCompatActivity() {
                     pendingIntent
                 )
 
-                Thread { WordleFetcher.fetchAndCacheToday(this) }.start()
+                Thread { WordleFetcher.fetchAndCacheToday(ctx.applicationContext) }.start()
                 updateStatus()
-                Toast.makeText(this, "Alarm set for %02d:%02d".format(selectedHour, selectedMinute), Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    ctx,
+                    "Alarm set for %02d:%02d".format(selectedHour, selectedMinute),
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         }
 
         val testAlarmBtn = Button(this).apply {
             text = "Test Alarm Now (Wordle Lock)"
             setOnClickListener {
+                val ctx = this@MainActivity
                 val pin = pinInput.text.toString().trim().ifEmpty { "0000" }
                 prefs.edit().putString("backup_pin", pin).apply()
-                Thread { WordleFetcher.fetchAndCacheToday(this) }.start()
-                val testIntent = Intent(this, AlarmService::class.java).apply {
+                Thread { WordleFetcher.fetchAndCacheToday(ctx.applicationContext) }.start()
+                val testIntent = Intent(ctx, AlarmService::class.java).apply {
                     action = AlarmService.ACTION_TEST
                 }
-                ContextCompat.startForegroundService(this, testIntent)
+                ContextCompat.startForegroundService(ctx, testIntent)
             }
         }
 
