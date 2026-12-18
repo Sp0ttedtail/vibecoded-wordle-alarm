@@ -7,12 +7,9 @@ import androidx.core.content.ContextCompat
 
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val pending = goAsync()
-        Thread {
-            WordleFetcher.fetchAndCacheToday(context)
-            val serviceIntent = Intent(context, AlarmService::class.java)
-            ContextCompat.startForegroundService(context, serviceIntent)
-            pending.finish()
-        }.start()
+        val serviceIntent = Intent(context, AlarmService::class.java).apply {
+            action = AlarmService.ACTION_START
+        }
+        ContextCompat.startForegroundService(context, serviceIntent)
     }
 }
