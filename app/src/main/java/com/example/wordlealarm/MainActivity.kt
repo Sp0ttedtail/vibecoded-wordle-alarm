@@ -8,6 +8,7 @@ import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
+import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -76,9 +77,7 @@ class MainActivity : AppCompatActivity() {
         selectedMinute = prefs.getInt("alarm_minute", 0)
         use24Hour = prefs.getBoolean("use_24h", true)
 
-        val scrollView = ScrollView(this).apply {
-            fillViewport = true
-        }
+        val scrollView = ScrollView(this)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -116,7 +115,7 @@ class MainActivity : AppCompatActivity() {
 
         val timeHeaderRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = android.view.Gravity.CENTER_VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
         }
         val timeLabel = TextView(this).apply {
             text = "ALARM TIME"
@@ -162,7 +161,7 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, dp(12), 0, dp(12))
         }
 
-        val changeTimeBtn = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonTonalStyle).apply {
+        val changeTimeBtn = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
             text = "Choose Time"
             setOnClickListener {
                 val picker = MaterialTimePicker.Builder()
@@ -244,6 +243,7 @@ class MainActivity : AppCompatActivity() {
         // Action buttons
         val setAlarmBtn = MaterialButton(this).apply {
             text = "Arm Alarm"
+            cornerRadius = dp(16)
             setPadding(0, dp(14), 0, dp(14))
             setOnClickListener {
                 val ctx = this@MainActivity
@@ -286,8 +286,9 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        val testAlarmBtn = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonTonalStyle).apply {
+        val testAlarmBtn = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
             text = "Test Alarm Now (Wordle Lock)"
+            cornerRadius = dp(16)
             setPadding(0, dp(14), 0, dp(14))
             setOnClickListener {
                 val ctx = this@MainActivity
